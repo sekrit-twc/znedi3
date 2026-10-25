@@ -132,10 +132,12 @@ public:
 		else if (m_vi.height % 2 || (m_vi.height >> m_vi.format.subSamplingH) % 2)
 			throw std::runtime_error{ "clip must have even number of scanlines" };
 
-		if ((m_mode == FieldOperation::BOB_BOTTOM_FIRST || m_mode == FieldOperation::BOB_TOP_FIRST) && !m_dh) {
+		if (m_mode == FieldOperation::BOB_BOTTOM_FIRST || m_mode == FieldOperation::BOB_TOP_FIRST) {
+			if (m_dh)
+				throw std::runtime_error{ "can not use bob and double height simultaneously" };
+
 			m_vi.numFrames = vsh::int64ToIntS(m_vi.numFrames * 2LL);
-			m_vi.fpsNum *= 2;
-			vsh::muldivRational(&m_vi.fpsNum, &m_vi.fpsDen, 1, 1);
+			vsh::muldivRational(&m_vi.fpsNum, &m_vi.fpsDen, 2, 1);
 		}
 
 		if (in.contains("planes")) {
@@ -257,6 +259,16 @@ public:
 		MapRef dst_props = dst_frame.frame_props_rw();
 		dst_props.set_prop("_FieldBased", 0);
 		dst_props.erase("_Field");
+
+		if (m_mode == FieldOperation::BOB_BOTTOM_FIRST || m_mode == FieldOperation::BOB_TOP_FIRST) {
+			int64_t dur_num = dst_props.get_prop<int64_t>("_DurationNum", map::default_val(-1));
+			int64_t dur_den = dst_props.get_prop<int64_t>("_DurationDen", map::default_val(-1));
+			if (dur_num > 0 && dur_den > 0) {
+				vsh::muldivRational(&dur_num, &dur_den, 1, 2);
+				dst_props.set_prop("_DurationNum", dur_num);
+				dst_props.set_prop("_DurationDen", dur_den);
+			}
+		}
 
 		return dst_frame;
 	}
