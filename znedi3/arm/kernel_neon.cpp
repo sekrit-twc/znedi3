@@ -139,6 +139,400 @@ inline FORCE_INLINE void input_stddev_x4(const float64x2_t *partial_sum_sumsq, f
 }
 
 
+inline FORCE_INLINE void prescreener_old_layer0_neon(const float kernel[4][48], const float bias[4], const float * const src[4], ptrdiff_t offset_x,
+                                                     float *activation, ptrdiff_t activation_stride, unsigned n)
+{
+	ptrdiff_t activation_stride_f = activation_stride / sizeof(float);
+
+	for (ptrdiff_t i = 0; i < static_cast<ptrdiff_t>(n); i += 4) {
+		vst1q_f32(activation + 0 * activation_stride_f + i, vdupq_n_f32(0.0f));
+		vst1q_f32(activation + 1 * activation_stride_f + i, vdupq_n_f32(0.0f));
+		vst1q_f32(activation + 2 * activation_stride_f + i, vdupq_n_f32(0.0f));
+		vst1q_f32(activation + 3 * activation_stride_f + i, vdupq_n_f32(0.0f));
+	}
+
+	// Compute 48x4 convolution.
+	for (ptrdiff_t k = 0; k < 4; ++k) {
+		const float *window_p = src[k] + offset_x;
+
+		// Coefficients for the 12 taps in this row, used by lane.
+		const float32x4_t n0_c[3] = { vld1q_f32(&kernel[0][12 * k + 0]), vld1q_f32(&kernel[0][12 * k + 4]), vld1q_f32(&kernel[0][12 * k + 8]) };
+		const float32x4_t n1_c[3] = { vld1q_f32(&kernel[1][12 * k + 0]), vld1q_f32(&kernel[1][12 * k + 4]), vld1q_f32(&kernel[1][12 * k + 8]) };
+		const float32x4_t n2_c[3] = { vld1q_f32(&kernel[2][12 * k + 0]), vld1q_f32(&kernel[2][12 * k + 4]), vld1q_f32(&kernel[2][12 * k + 8]) };
+		const float32x4_t n3_c[3] = { vld1q_f32(&kernel[3][12 * k + 0]), vld1q_f32(&kernel[3][12 * k + 4]), vld1q_f32(&kernel[3][12 * k + 8]) };
+
+		for (ptrdiff_t i = 0; i < static_cast<ptrdiff_t>(n); i += 8) {
+			float32x4_t accum0a = vld1q_f32(activation + 0 * activation_stride_f + i + 0);
+			float32x4_t accum0b = vld1q_f32(activation + 0 * activation_stride_f + i + 4);
+			float32x4_t accum1a = vld1q_f32(activation + 1 * activation_stride_f + i + 0);
+			float32x4_t accum1b = vld1q_f32(activation + 1 * activation_stride_f + i + 4);
+			float32x4_t accum2a = vld1q_f32(activation + 2 * activation_stride_f + i + 0);
+			float32x4_t accum2b = vld1q_f32(activation + 2 * activation_stride_f + i + 4);
+			float32x4_t accum3a = vld1q_f32(activation + 3 * activation_stride_f + i + 0);
+			float32x4_t accum3b = vld1q_f32(activation + 3 * activation_stride_f + i + 4);
+
+			for (ptrdiff_t kk = 0; kk < 12; kk += 4) {
+				float32x4_t x0a = vld1q_f32(window_p + i + kk + 0);
+				float32x4_t x0b = vld1q_f32(window_p + i + kk + 4);
+				float32x4_t x1a = vld1q_f32(window_p + i + kk + 1);
+				float32x4_t x1b = vld1q_f32(window_p + i + kk + 5);
+				float32x4_t x2a = vld1q_f32(window_p + i + kk + 2);
+				float32x4_t x2b = vld1q_f32(window_p + i + kk + 6);
+				float32x4_t x3a = vld1q_f32(window_p + i + kk + 3);
+				float32x4_t x3b = vld1q_f32(window_p + i + kk + 7);
+
+				accum0a = vfmaq_laneq_f32(accum0a, x0a, n0_c[kk / 4], 0);
+				accum0b = vfmaq_laneq_f32(accum0b, x0b, n0_c[kk / 4], 0);
+				accum1a = vfmaq_laneq_f32(accum1a, x0a, n1_c[kk / 4], 0);
+				accum1b = vfmaq_laneq_f32(accum1b, x0b, n1_c[kk / 4], 0);
+				accum2a = vfmaq_laneq_f32(accum2a, x0a, n2_c[kk / 4], 0);
+				accum2b = vfmaq_laneq_f32(accum2b, x0b, n2_c[kk / 4], 0);
+				accum3a = vfmaq_laneq_f32(accum3a, x0a, n3_c[kk / 4], 0);
+				accum3b = vfmaq_laneq_f32(accum3b, x0b, n3_c[kk / 4], 0);
+
+				accum0a = vfmaq_laneq_f32(accum0a, x1a, n0_c[kk / 4], 1);
+				accum0b = vfmaq_laneq_f32(accum0b, x1b, n0_c[kk / 4], 1);
+				accum1a = vfmaq_laneq_f32(accum1a, x1a, n1_c[kk / 4], 1);
+				accum1b = vfmaq_laneq_f32(accum1b, x1b, n1_c[kk / 4], 1);
+				accum2a = vfmaq_laneq_f32(accum2a, x1a, n2_c[kk / 4], 1);
+				accum2b = vfmaq_laneq_f32(accum2b, x1b, n2_c[kk / 4], 1);
+				accum3a = vfmaq_laneq_f32(accum3a, x1a, n3_c[kk / 4], 1);
+				accum3b = vfmaq_laneq_f32(accum3b, x1b, n3_c[kk / 4], 1);
+
+				accum0a = vfmaq_laneq_f32(accum0a, x2a, n0_c[kk / 4], 2);
+				accum0b = vfmaq_laneq_f32(accum0b, x2b, n0_c[kk / 4], 2);
+				accum1a = vfmaq_laneq_f32(accum1a, x2a, n1_c[kk / 4], 2);
+				accum1b = vfmaq_laneq_f32(accum1b, x2b, n1_c[kk / 4], 2);
+				accum2a = vfmaq_laneq_f32(accum2a, x2a, n2_c[kk / 4], 2);
+				accum2b = vfmaq_laneq_f32(accum2b, x2b, n2_c[kk / 4], 2);
+				accum3a = vfmaq_laneq_f32(accum3a, x2a, n3_c[kk / 4], 2);
+				accum3b = vfmaq_laneq_f32(accum3b, x2b, n3_c[kk / 4], 2);
+
+				accum0a = vfmaq_laneq_f32(accum0a, x3a, n0_c[kk / 4], 3);
+				accum0b = vfmaq_laneq_f32(accum0b, x3b, n0_c[kk / 4], 3);
+				accum1a = vfmaq_laneq_f32(accum1a, x3a, n1_c[kk / 4], 3);
+				accum1b = vfmaq_laneq_f32(accum1b, x3b, n1_c[kk / 4], 3);
+				accum2a = vfmaq_laneq_f32(accum2a, x3a, n2_c[kk / 4], 3);
+				accum2b = vfmaq_laneq_f32(accum2b, x3b, n2_c[kk / 4], 3);
+				accum3a = vfmaq_laneq_f32(accum3a, x3a, n3_c[kk / 4], 3);
+				accum3b = vfmaq_laneq_f32(accum3b, x3b, n3_c[kk / 4], 3);
+			}
+
+			vst1q_f32(activation + 0 * activation_stride_f + i + 0, accum0a);
+			vst1q_f32(activation + 0 * activation_stride_f + i + 4, accum0b);
+			vst1q_f32(activation + 1 * activation_stride_f + i + 0, accum1a);
+			vst1q_f32(activation + 1 * activation_stride_f + i + 4, accum1b);
+			vst1q_f32(activation + 2 * activation_stride_f + i + 0, accum2a);
+			vst1q_f32(activation + 2 * activation_stride_f + i + 4, accum2b);
+			vst1q_f32(activation + 3 * activation_stride_f + i + 0, accum3a);
+			vst1q_f32(activation + 3 * activation_stride_f + i + 4, accum3b);
+		}
+	}
+
+	// Add bias and apply elliott function.
+	const float32x4_t bias0 = vdupq_n_f32(bias[0]);
+	const float32x4_t bias1 = vdupq_n_f32(bias[1]);
+	const float32x4_t bias2 = vdupq_n_f32(bias[2]);
+	const float32x4_t bias3 = vdupq_n_f32(bias[3]);
+
+	for (ptrdiff_t i = 0; i < static_cast<ptrdiff_t>(n); i += 4) {
+		float32x4_t n0 = vld1q_f32(activation + 0 * activation_stride_f + i);
+		float32x4_t n1 = vld1q_f32(activation + 1 * activation_stride_f + i);
+		float32x4_t n2 = vld1q_f32(activation + 2 * activation_stride_f + i);
+		float32x4_t n3 = vld1q_f32(activation + 3 * activation_stride_f + i);
+
+		n0 = vaddq_f32(n0, bias0);
+		n1 = vaddq_f32(n1, bias1);
+		n2 = vaddq_f32(n2, bias2);
+		n3 = vaddq_f32(n3, bias3);
+
+		n1 = neon_elliott_f32(n1);
+		n2 = neon_elliott_f32(n2);
+		n3 = neon_elliott_f32(n3);
+
+		vst1q_f32(activation + 0 * activation_stride_f + i, n0);
+		vst1q_f32(activation + 1 * activation_stride_f + i, n1);
+		vst1q_f32(activation + 2 * activation_stride_f + i, n2);
+		vst1q_f32(activation + 3 * activation_stride_f + i, n3);
+	}
+}
+
+inline FORCE_INLINE void prescreener_old_layer1_neon(const float kernel[4][4], const float bias[4], float *activation, ptrdiff_t activation_stride, unsigned n)
+{
+	const ptrdiff_t activation_stride_f = activation_stride / sizeof(float);
+
+	const float32x4_t n0_c = vld1q_f32(kernel[0]);
+	const float32x4_t n1_c = vld1q_f32(kernel[1]);
+	const float32x4_t n2_c = vld1q_f32(kernel[2]);
+	const float32x4_t n3_c = vld1q_f32(kernel[3]);
+
+	const float32x4_t bias0 = vdupq_n_f32(bias[0]);
+	const float32x4_t bias1 = vdupq_n_f32(bias[1]);
+	const float32x4_t bias2 = vdupq_n_f32(bias[2]);
+	const float32x4_t bias3 = vdupq_n_f32(bias[3]);
+
+	// Compute 4x4 convolution.
+	for (ptrdiff_t i = 0; i < static_cast<ptrdiff_t>(n); i += 4) {
+		float32x4_t x0 = vld1q_f32(activation + 0 * activation_stride_f + i);
+		float32x4_t x1 = vld1q_f32(activation + 1 * activation_stride_f + i);
+		float32x4_t x2 = vld1q_f32(activation + 2 * activation_stride_f + i);
+		float32x4_t x3 = vld1q_f32(activation + 3 * activation_stride_f + i);
+
+		float32x4_t accum0 = vfmaq_laneq_f32(bias0, x0, n0_c, 0);
+		float32x4_t accum1 = vfmaq_laneq_f32(bias1, x0, n1_c, 0);
+		float32x4_t accum2 = vfmaq_laneq_f32(bias2, x0, n2_c, 0);
+		float32x4_t accum3 = vfmaq_laneq_f32(bias3, x0, n3_c, 0);
+
+		accum0 = vfmaq_laneq_f32(accum0, x1, n0_c, 1);
+		accum1 = vfmaq_laneq_f32(accum1, x1, n1_c, 1);
+		accum2 = vfmaq_laneq_f32(accum2, x1, n2_c, 1);
+		accum3 = vfmaq_laneq_f32(accum3, x1, n3_c, 1);
+
+		accum0 = vfmaq_laneq_f32(accum0, x2, n0_c, 2);
+		accum1 = vfmaq_laneq_f32(accum1, x2, n1_c, 2);
+		accum2 = vfmaq_laneq_f32(accum2, x2, n2_c, 2);
+		accum3 = vfmaq_laneq_f32(accum3, x2, n3_c, 2);
+
+		accum0 = vfmaq_laneq_f32(accum0, x3, n0_c, 3);
+		accum1 = vfmaq_laneq_f32(accum1, x3, n1_c, 3);
+		accum2 = vfmaq_laneq_f32(accum2, x3, n2_c, 3);
+		accum3 = vfmaq_laneq_f32(accum3, x3, n3_c, 3);
+
+		vst1q_f32(activation + 4 * activation_stride_f + i, neon_elliott_f32(accum0));
+		vst1q_f32(activation + 5 * activation_stride_f + i, neon_elliott_f32(accum1));
+		vst1q_f32(activation + 6 * activation_stride_f + i, neon_elliott_f32(accum2));
+		vst1q_f32(activation + 7 * activation_stride_f + i, neon_elliott_f32(accum3));
+	}
+}
+
+inline FORCE_INLINE void prescreener_old_layer2_neon(const float kernel[4][8], const float bias[4], float *activation, ptrdiff_t activation_stride,
+                                                     unsigned char *prescreen, unsigned n)
+{
+	const ptrdiff_t activation_stride_f = activation_stride / sizeof(float);
+
+	const float32x4_t n0_c0 = vld1q_f32(kernel[0] + 0);
+	const float32x4_t n0_c1 = vld1q_f32(kernel[0] + 4);
+	const float32x4_t n1_c0 = vld1q_f32(kernel[1] + 0);
+	const float32x4_t n1_c1 = vld1q_f32(kernel[1] + 4);
+	const float32x4_t n2_c0 = vld1q_f32(kernel[2] + 0);
+	const float32x4_t n2_c1 = vld1q_f32(kernel[2] + 4);
+	const float32x4_t n3_c0 = vld1q_f32(kernel[3] + 0);
+	const float32x4_t n3_c1 = vld1q_f32(kernel[3] + 4);
+
+	const float32x4_t bias0 = vdupq_n_f32(bias[0]);
+	const float32x4_t bias1 = vdupq_n_f32(bias[1]);
+	const float32x4_t bias2 = vdupq_n_f32(bias[2]);
+	const float32x4_t bias3 = vdupq_n_f32(bias[3]);
+
+	// Compute 4x8 convolution and collapse neurons.
+	for (ptrdiff_t i = 0; i < static_cast<ptrdiff_t>(n); i += 4) {
+		float32x4_t x0 = vld1q_f32(activation + 0 * activation_stride_f + i);
+		float32x4_t x1 = vld1q_f32(activation + 1 * activation_stride_f + i);
+		float32x4_t x2 = vld1q_f32(activation + 2 * activation_stride_f + i);
+		float32x4_t x3 = vld1q_f32(activation + 3 * activation_stride_f + i);
+		float32x4_t x4 = vld1q_f32(activation + 4 * activation_stride_f + i);
+		float32x4_t x5 = vld1q_f32(activation + 5 * activation_stride_f + i);
+		float32x4_t x6 = vld1q_f32(activation + 6 * activation_stride_f + i);
+		float32x4_t x7 = vld1q_f32(activation + 7 * activation_stride_f + i);
+		float32x4_t accum0a, accum0b, accum1a, accum1b, accum2a, accum2b, accum3a, accum3b;
+
+		accum0a = vfmaq_laneq_f32(bias0, x0, n0_c0, 0);
+		accum1a = vfmaq_laneq_f32(bias1, x0, n1_c0, 0);
+		accum2a = vfmaq_laneq_f32(bias2, x0, n2_c0, 0);
+		accum3a = vfmaq_laneq_f32(bias3, x0, n3_c0, 0);
+
+		accum0b = vmulq_laneq_f32(x1, n0_c0, 1);
+		accum1b = vmulq_laneq_f32(x1, n1_c0, 1);
+		accum2b = vmulq_laneq_f32(x1, n2_c0, 1);
+		accum3b = vmulq_laneq_f32(x1, n3_c0, 1);
+
+		accum0a = vfmaq_laneq_f32(accum0a, x2, n0_c0, 2);
+		accum1a = vfmaq_laneq_f32(accum1a, x2, n1_c0, 2);
+		accum2a = vfmaq_laneq_f32(accum2a, x2, n2_c0, 2);
+		accum3a = vfmaq_laneq_f32(accum3a, x2, n3_c0, 2);
+
+		accum0b = vfmaq_laneq_f32(accum0b, x3, n0_c0, 3);
+		accum1b = vfmaq_laneq_f32(accum1b, x3, n1_c0, 3);
+		accum2b = vfmaq_laneq_f32(accum2b, x3, n2_c0, 3);
+		accum3b = vfmaq_laneq_f32(accum3b, x3, n3_c0, 3);
+
+		accum0a = vfmaq_laneq_f32(accum0a, x4, n0_c1, 0);
+		accum1a = vfmaq_laneq_f32(accum1a, x4, n1_c1, 0);
+		accum2a = vfmaq_laneq_f32(accum2a, x4, n2_c1, 0);
+		accum3a = vfmaq_laneq_f32(accum3a, x4, n3_c1, 0);
+
+		accum0b = vfmaq_laneq_f32(accum0b, x5, n0_c1, 1);
+		accum1b = vfmaq_laneq_f32(accum1b, x5, n1_c1, 1);
+		accum2b = vfmaq_laneq_f32(accum2b, x5, n2_c1, 1);
+		accum3b = vfmaq_laneq_f32(accum3b, x5, n3_c1, 1);
+
+		accum0a = vfmaq_laneq_f32(accum0a, x6, n0_c1, 2);
+		accum1a = vfmaq_laneq_f32(accum1a, x6, n1_c1, 2);
+		accum2a = vfmaq_laneq_f32(accum2a, x6, n2_c1, 2);
+		accum3a = vfmaq_laneq_f32(accum3a, x6, n3_c1, 2);
+
+		accum0b = vfmaq_laneq_f32(accum0b, x7, n0_c1, 3);
+		accum1b = vfmaq_laneq_f32(accum1b, x7, n1_c1, 3);
+		accum2b = vfmaq_laneq_f32(accum2b, x7, n2_c1, 3);
+		accum3b = vfmaq_laneq_f32(accum3b, x7, n3_c1, 3);
+
+		float32x4_t activation8 = vaddq_f32(accum0a, accum0b);
+		float32x4_t activation9 = vaddq_f32(accum1a, accum1b);
+		float32x4_t activation10 = vaddq_f32(accum2a, accum2b);
+		float32x4_t activation11 = vaddq_f32(accum3a, accum3b);
+
+		activation8 = vmaxq_f32(activation8, activation9);
+		activation10 = vmaxq_f32(activation10, activation11);
+
+		uint32x4_t mask = vcleq_f32(activation10, activation8);
+		uint16x4_t mask16 = vmovn_u32(mask);
+		uint8x8_t mask8 = vmovn_u16(vcombine_u16(mask16, mask16));
+		vst1_lane_u32(reinterpret_cast<uint32_t *>(prescreen + i), vreinterpret_u32_u8(mask8), 0);
+	}
+}
+
+
+class PrescreenerOldNEON final : public Prescreener {
+	PrescreenerOldCoefficients m_data;
+public:
+	PrescreenerOldNEON(const PrescreenerOldCoefficients &data, double half) :
+		m_data(data)
+	{
+		subtract_mean(m_data, half);
+	}
+
+	size_t get_tmp_size() const noexcept override
+	{
+		return 8 * 512 * sizeof(float);
+	}
+
+	void process(const float * const src[4], unsigned char *prescreen, void *tmp, unsigned n) const noexcept override
+	{
+		float *activation = static_cast<float *>(tmp);
+		ptrdiff_t activation_stride = 512 * sizeof(float);
+
+		ptrdiff_t window_offset = 5;
+
+		for (ptrdiff_t i = 0; i < static_cast<ptrdiff_t>(n); i += 512) {
+			unsigned nn = static_cast<unsigned>(i + 512 > static_cast<ptrdiff_t>(n) ? static_cast<ptrdiff_t>(n) - i : 512);
+
+			prescreener_old_layer0_neon(m_data.kernel_l0, m_data.bias_l0, src, i - window_offset, activation, activation_stride, nn);
+			prescreener_old_layer1_neon(m_data.kernel_l1, m_data.bias_l1, activation, activation_stride, nn);
+			prescreener_old_layer2_neon(m_data.kernel_l2, m_data.bias_l2, activation, activation_stride, prescreen + i, nn);
+		}
+	}
+};
+
+
+class PrescreenerNewNEON final : public Prescreener {
+	PrescreenerNewCoefficients m_data;
+public:
+	PrescreenerNewNEON(const PrescreenerNewCoefficients &data, double half) :
+		m_data(data)
+	{
+		subtract_mean(m_data, half);
+	}
+
+	size_t get_tmp_size() const noexcept override { return 0; }
+
+	void process(const float * const src[4], unsigned char *prescreen, void *, unsigned n) const noexcept override
+	{
+		const PrescreenerNewCoefficients &data = m_data;
+		ptrdiff_t window_offset = 6;
+
+		const float32x4_t bias_l0 = vld1q_f32(data.bias_l0);
+		const float32x4_t n0_l1 = vld1q_f32(data.kernel_l1[0]);
+		const float32x4_t n1_l1 = vld1q_f32(data.kernel_l1[1]);
+		const float32x4_t n2_l1 = vld1q_f32(data.kernel_l1[2]);
+		const float32x4_t n3_l1 = vld1q_f32(data.kernel_l1[3]);
+		const float32x4_t bias_l1 = vld1q_f32(data.bias_l1);
+
+		for (ptrdiff_t j = 0; j < static_cast<ptrdiff_t>(n); j += 8) {
+			// Layer 1. Pixels [0-3] are accumulated in the "a" registers and
+			// pixels [4-7] in the "b" registers. Taps [0-7] and [8-15] of each
+			// row are accumulated separately.
+			float32x4_t n0a_lo = vdupq_n_f32(0.0f), n0a_hi = vdupq_n_f32(0.0f), n0b_lo = vdupq_n_f32(0.0f), n0b_hi = vdupq_n_f32(0.0f);
+			float32x4_t n1a_lo = vdupq_n_f32(0.0f), n1a_hi = vdupq_n_f32(0.0f), n1b_lo = vdupq_n_f32(0.0f), n1b_hi = vdupq_n_f32(0.0f);
+			float32x4_t n2a_lo = vdupq_n_f32(0.0f), n2a_hi = vdupq_n_f32(0.0f), n2b_lo = vdupq_n_f32(0.0f), n2b_hi = vdupq_n_f32(0.0f);
+			float32x4_t n3a_lo = vdupq_n_f32(0.0f), n3a_hi = vdupq_n_f32(0.0f), n3b_lo = vdupq_n_f32(0.0f), n3b_hi = vdupq_n_f32(0.0f);
+
+			for (ptrdiff_t k = 0; k < 4; ++k) {
+				const float *srcp = src[k] - window_offset + j;
+
+				// The window for pixels [4-7] starts 4 taps after the window
+				// for pixels [0-3], so 5 loads cover both.
+				float32x4_t x0 = vld1q_f32(srcp + 0);
+				float32x4_t x1 = vld1q_f32(srcp + 4);
+				float32x4_t x2 = vld1q_f32(srcp + 8);
+				float32x4_t x3 = vld1q_f32(srcp + 12);
+				float32x4_t x4 = vld1q_f32(srcp + 16);
+				float32x4_t c0, c1, c2, c3;
+
+				c0 = vld1q_f32(data.kernel_l0[0] + 16 * k + 0);
+				c1 = vld1q_f32(data.kernel_l0[0] + 16 * k + 4);
+				c2 = vld1q_f32(data.kernel_l0[0] + 16 * k + 8);
+				c3 = vld1q_f32(data.kernel_l0[0] + 16 * k + 12);
+				n0a_lo = vfmaq_f32(vfmaq_f32(n0a_lo, c0, x0), c1, x1);
+				n0a_hi = vfmaq_f32(vfmaq_f32(n0a_hi, c2, x2), c3, x3);
+				n0b_lo = vfmaq_f32(vfmaq_f32(n0b_lo, c0, x1), c1, x2);
+				n0b_hi = vfmaq_f32(vfmaq_f32(n0b_hi, c2, x3), c3, x4);
+
+				c0 = vld1q_f32(data.kernel_l0[1] + 16 * k + 0);
+				c1 = vld1q_f32(data.kernel_l0[1] + 16 * k + 4);
+				c2 = vld1q_f32(data.kernel_l0[1] + 16 * k + 8);
+				c3 = vld1q_f32(data.kernel_l0[1] + 16 * k + 12);
+				n1a_lo = vfmaq_f32(vfmaq_f32(n1a_lo, c0, x0), c1, x1);
+				n1a_hi = vfmaq_f32(vfmaq_f32(n1a_hi, c2, x2), c3, x3);
+				n1b_lo = vfmaq_f32(vfmaq_f32(n1b_lo, c0, x1), c1, x2);
+				n1b_hi = vfmaq_f32(vfmaq_f32(n1b_hi, c2, x3), c3, x4);
+
+				c0 = vld1q_f32(data.kernel_l0[2] + 16 * k + 0);
+				c1 = vld1q_f32(data.kernel_l0[2] + 16 * k + 4);
+				c2 = vld1q_f32(data.kernel_l0[2] + 16 * k + 8);
+				c3 = vld1q_f32(data.kernel_l0[2] + 16 * k + 12);
+				n2a_lo = vfmaq_f32(vfmaq_f32(n2a_lo, c0, x0), c1, x1);
+				n2a_hi = vfmaq_f32(vfmaq_f32(n2a_hi, c2, x2), c3, x3);
+				n2b_lo = vfmaq_f32(vfmaq_f32(n2b_lo, c0, x1), c1, x2);
+				n2b_hi = vfmaq_f32(vfmaq_f32(n2b_hi, c2, x3), c3, x4);
+
+				c0 = vld1q_f32(data.kernel_l0[3] + 16 * k + 0);
+				c1 = vld1q_f32(data.kernel_l0[3] + 16 * k + 4);
+				c2 = vld1q_f32(data.kernel_l0[3] + 16 * k + 8);
+				c3 = vld1q_f32(data.kernel_l0[3] + 16 * k + 12);
+				n3a_lo = vfmaq_f32(vfmaq_f32(n3a_lo, c0, x0), c1, x1);
+				n3a_hi = vfmaq_f32(vfmaq_f32(n3a_hi, c2, x2), c3, x3);
+				n3b_lo = vfmaq_f32(vfmaq_f32(n3b_lo, c0, x1), c1, x2);
+				n3b_hi = vfmaq_f32(vfmaq_f32(n3b_hi, c2, x3), c3, x4);
+			}
+
+			// Finish summing neurons. Each output lane holds one neuron.
+			float32x4_t activation_l0a = vpaddq_f32(vpaddq_f32(vaddq_f32(n0a_lo, n0a_hi), vaddq_f32(n1a_lo, n1a_hi)),
+			                                        vpaddq_f32(vaddq_f32(n2a_lo, n2a_hi), vaddq_f32(n3a_lo, n3a_hi)));
+			float32x4_t activation_l0b = vpaddq_f32(vpaddq_f32(vaddq_f32(n0b_lo, n0b_hi), vaddq_f32(n1b_lo, n1b_hi)),
+			                                        vpaddq_f32(vaddq_f32(n2b_lo, n2b_hi), vaddq_f32(n3b_lo, n3b_hi)));
+
+			activation_l0a = neon_elliott_f32(vaddq_f32(activation_l0a, bias_l0));
+			activation_l0b = neon_elliott_f32(vaddq_f32(activation_l0b, bias_l0));
+
+			// Layer 2.
+			float32x4_t activation_l1a = vpaddq_f32(vpaddq_f32(vmulq_f32(n0_l1, activation_l0a), vmulq_f32(n1_l1, activation_l0a)),
+			                                        vpaddq_f32(vmulq_f32(n2_l1, activation_l0a), vmulq_f32(n3_l1, activation_l0a)));
+			float32x4_t activation_l1b = vpaddq_f32(vpaddq_f32(vmulq_f32(n0_l1, activation_l0b), vmulq_f32(n1_l1, activation_l0b)),
+			                                        vpaddq_f32(vmulq_f32(n2_l1, activation_l0b), vmulq_f32(n3_l1, activation_l0b)));
+
+			activation_l1a = vaddq_f32(activation_l1a, bias_l1);
+			activation_l1b = vaddq_f32(activation_l1b, bias_l1);
+
+			uint32x4_t mask_a = vcgtq_f32(activation_l1a, vdupq_n_f32(0.0f));
+			uint32x4_t mask_b = vcgtq_f32(activation_l1b, vdupq_n_f32(0.0f));
+
+			uint8x8_t prescreen_mask = vmovn_u16(vcombine_u16(vmovn_u32(mask_a), vmovn_u32(mask_b)));
+			vst1_u8(prescreen + j, prescreen_mask);
+		}
+	}
+};
+
+
 inline FORCE_INLINE void softmax_exp(float *ptr, unsigned n)
 {
 	for (unsigned i = 0; i < n; i += 4) {
@@ -558,6 +952,16 @@ void cubic_interpolation_neon(const float * const src[4], float *dst, const unsi
 	}
 }
 
+
+std::unique_ptr<Prescreener> create_prescreener_old_neon(const PrescreenerOldCoefficients &coeffs, double pixel_half)
+{
+	return std::make_unique<PrescreenerOldNEON>(coeffs, pixel_half);
+}
+
+std::unique_ptr<Prescreener> create_prescreener_new_neon(const PrescreenerNewCoefficients &coeffs, double pixel_half)
+{
+	return std::make_unique<PrescreenerNewNEON>(coeffs, pixel_half);
+}
 
 std::unique_ptr<Predictor> create_predictor_neon(const PredictorModel &model, bool use_q2)
 {

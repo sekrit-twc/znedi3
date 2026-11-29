@@ -26,6 +26,8 @@ void float_to_half_neon(const void *src, void *dst, size_t n);
 
 void cubic_interpolation_neon(const float * const src[4], float *dst, const unsigned char *prescreen, unsigned n);
 
+std::unique_ptr<Prescreener> create_prescreener_old_neon(const PrescreenerOldCoefficients &coeffs, double pixel_half);
+std::unique_ptr<Prescreener> create_prescreener_new_neon(const PrescreenerNewCoefficients &coeffs, double pixel_half);
 std::unique_ptr<Predictor> create_predictor_neon(const PredictorModel &model, bool use_q2);
 
 
