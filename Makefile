@@ -39,6 +39,7 @@ znedi3_OBJS = \
 	znedi3/kernel.o \
 	znedi3/weights.o \
 	znedi3/arm/kernel_arm.o \
+	znedi3/arm/kernel_neon.o \
 	znedi3/x86/cpuinfo_x86.o \
 	znedi3/x86/kernel_avx.o \
 	znedi3/x86/kernel_avx2.o \

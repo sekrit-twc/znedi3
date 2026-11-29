@@ -16,6 +16,17 @@ namespace znedi3 {
 enum class CPUClass;
 enum class PixelType;
 
+// NEON
+void byte_to_float_neon(const void *src, void *dst, size_t n);
+void word_to_float_neon(const void *src, void *dst, size_t n);
+void half_to_float_neon(const void *src, void *dst, size_t n);
+void float_to_byte_neon(const void *src, void *dst, size_t n);
+void float_to_word_neon(const void *src, void *dst, size_t n);
+void float_to_half_neon(const void *src, void *dst, size_t n);
+
+void cubic_interpolation_neon(const float * const src[4], float *dst, const unsigned char *prescreen, unsigned n);
+
+
 pixel_io_func select_pixel_io_func_arm(PixelType in, PixelType out, CPUClass cpu);
 interpolate_func select_interpolate_func_arm(CPUClass cpu);
 

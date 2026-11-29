@@ -107,5 +107,8 @@
     <ClCompile Include="..\..\znedi3\arm\kernel_arm.cpp">
       <Filter>Source Files\arm</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\znedi3\arm\kernel_neon.cpp">
+      <Filter>Source Files\arm</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>
