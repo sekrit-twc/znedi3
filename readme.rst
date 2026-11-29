@@ -203,6 +203,8 @@ Compile the library:
    cd znedi3
    make X86=1
 
+On 64-bit ARM, use :code:`make ARM=1` instead.
+
    
 To install, copy :code:`vsznedi3.so` and :code:`nnedi3_weights.bin` to the vapoursynth plugin folder (usually :code:`/usr/lib/x86_64-linux-gnu/vapoursynth/`):
 ::

@@ -20,6 +20,9 @@ enum class CPUClass {
 	X86_AVX2,
 	X86_AVX512, // F, CD, BW, DQ, VL
 #endif
+#if defined(ZNEDI3_ARM)
+	ARM_NEON,
+#endif
 };
 
 constexpr bool cpu_is_autodetect(CPUClass cpu) noexcept
