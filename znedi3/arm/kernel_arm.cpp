@@ -69,7 +69,16 @@ std::unique_ptr<Prescreener> create_prescreener_new_arm(const PrescreenerNewCoef
 
 std::unique_ptr<Predictor> create_predictor_arm(const PredictorModel &model, bool use_q2, CPUClass cpu)
 {
-	return nullptr;
+	std::unique_ptr<Predictor> ret;
+
+	if (cpu_is_autodetect(cpu)) {
+		ret = create_predictor_neon(model, use_q2);
+	} else {
+		if (!ret && cpu >= CPUClass::ARM_NEON)
+			ret = create_predictor_neon(model, use_q2);
+	}
+
+	return ret;
 }
 
 } // namespace znedi3

@@ -27,6 +27,7 @@ znedi3_HDRS = \
 	znedi3/ccdep.h \
 	znedi3/cpuinfo.h \
 	znedi3/kernel.h \
+	znedi3/kernel_common.h \
 	znedi3/weights.h \
 	znedi3/x86/kernel_x86.h \
 	znedi3/x86/kernel_avx_common.h \
@@ -37,6 +38,7 @@ znedi3_HDRS = \
 
 znedi3_OBJS = \
 	znedi3/kernel.o \
+	znedi3/kernel_common.o \
 	znedi3/weights.o \
 	znedi3/arm/kernel_arm.o \
 	znedi3/arm/kernel_neon.o \

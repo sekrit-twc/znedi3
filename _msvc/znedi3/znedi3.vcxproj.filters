@@ -66,6 +66,9 @@
     <ClInclude Include="..\..\znedi3\arm\kernel_arm.h">
       <Filter>Header Files\arm</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\znedi3\kernel_common.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\znedi3\weights.cpp">
@@ -109,6 +112,9 @@
     </ClCompile>
     <ClCompile Include="..\..\znedi3\arm\kernel_neon.cpp">
       <Filter>Source Files\arm</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\znedi3\kernel_common.cpp">
+      <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

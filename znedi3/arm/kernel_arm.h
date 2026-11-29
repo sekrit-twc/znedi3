@@ -26,6 +26,8 @@ void float_to_half_neon(const void *src, void *dst, size_t n);
 
 void cubic_interpolation_neon(const float * const src[4], float *dst, const unsigned char *prescreen, unsigned n);
 
+std::unique_ptr<Predictor> create_predictor_neon(const PredictorModel &model, bool use_q2);
+
 
 pixel_io_func select_pixel_io_func_arm(PixelType in, PixelType out, CPUClass cpu);
 interpolate_func select_interpolate_func_arm(CPUClass cpu);
