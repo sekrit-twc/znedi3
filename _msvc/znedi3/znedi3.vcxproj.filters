@@ -19,6 +19,12 @@
     <Filter Include="Source Files\x86">
       <UniqueIdentifier>{28535101-4751-452b-95fa-817f80618640}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Header Files\arm">
+      <UniqueIdentifier>{6d0f3c1e-2b8a-4e57-9a43-1c5e8f7b2d90}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\arm">
+      <UniqueIdentifier>{b3e6a7d2-58c1-4f0e-8d29-7a4c91e05f36}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\znedi3\kernel.h">
@@ -57,6 +63,12 @@
     <ClInclude Include="..\..\znedi3\x86\kernel_avx_common.h">
       <Filter>Header Files\x86</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\znedi3\arm\kernel_arm.h">
+      <Filter>Header Files\arm</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\znedi3\kernel_common.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\znedi3\weights.cpp">
@@ -93,6 +105,15 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\..\znedi3\znedi3_impl.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\znedi3\arm\kernel_arm.cpp">
+      <Filter>Source Files\arm</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\znedi3\arm\kernel_neon.cpp">
+      <Filter>Source Files\arm</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\znedi3\kernel_common.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
